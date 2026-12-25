@@ -1,0 +1,14 @@
+.DS_Store
+node_modules/
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+*.log
+.env
+.env.*
+.claude/settings.local.json
+
+# Never commit service account keys
+*service-account*.json
+*-adminsdk-*.json

@@ -1,0 +1,400 @@
+rules_version = '2';
+
+// Runway access model
+// -------------------
+// Only Google accounts listed in /members can read or write anything. The document id of a
+// member is their lowercased email address, so "is this person allowed in" is one exists() check.
+//
+// Bootstrap: on a brand new project nobody is a member. The first person to sign in creates
+// /meta/workspace and their own owner record in a single batch. That is only possible while
+// /meta/workspace does not exist, so it works exactly once.
+//
+// Roles: 'owner' (shown as CTO; the person who set the workspace up), 'ceo', 'admin', 'member'.
+// CTO, CEO and admins add and remove people, change roles and rename the workspace. Nobody can
+// become CTO afterwards, and nobody can change or remove the CTO. Nobody changes their own role
+// or removes themselves. Members can edit their own profile.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null
+        && request.auth.token.email != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+
+    function me() {
+      return request.auth.token.email.lower();
+    }
+
+    function memberPath(email) {
+      return /databases/$(database)/documents/members/$(email);
+    }
+
+    function workspacePath() {
+      return /databases/$(database)/documents/meta/workspace;
+    }
+
+    function isMember() {
+      return signedIn() && exists(memberPath(me()));
+    }
+
+    // CTO, CEO and admins manage people and the workspace.
+    function isManager() {
+      return isMember() && get(memberPath(me())).data.role in ['owner', 'ceo', 'admin'];
+    }
+
+    function isCto() {
+      return isMember() && get(memberPath(me())).data.role == 'owner';
+    }
+
+    // The CTO and CEO read every meeting's notes. (Admins manage people, but do not get this.)
+    function isExec() {
+      return isMember() && get(memberPath(me())).data.role in ['owner', 'ceo'];
+    }
+
+    // Roles that can be handed out. 'owner' (CTO) exists only from the bootstrap.
+    function assignableRole(role) {
+      return role in ['member', 'admin', 'ceo'];
+    }
+
+    // ---- Workspace record -------------------------------------------------------------
+    match /meta/workspace {
+      // Any signed-in Google account may learn whether a workspace exists (it holds only a
+      // name), so the app can tell "not on the list" apart from "nobody has set this up yet".
+      allow get: if signedIn();
+
+      // Created once, together with the creator's owner record.
+      allow create: if signedIn()
+        && existsAfter(memberPath(me()))
+        && getAfter(memberPath(me())).data.role == 'owner'
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 80;
+
+      allow update: if isManager()
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 80;
+
+      allow delete: if false;
+    }
+
+    // ---- Members (the access list) ----------------------------------------------------
+    match /members/{email} {
+      // Anyone signed in may check their own record; members see the whole list.
+      allow get: if signedIn() && (email == me() || isMember());
+      allow list: if isMember();
+
+      allow create: if signedIn()
+        && request.resource.data.email == email
+        && email == email.lower()
+        && (
+          // Bootstrap: first sign-in claims the workspace as owner, in the same batch that creates it.
+          (email == me()
+            && request.resource.data.role == 'owner'
+            && !exists(workspacePath())
+            && existsAfter(workspacePath()))
+          // Afterwards CTO, CEO and admins add people, in any role but CTO.
+          || (isManager() && assignableRole(request.resource.data.role))
+        );
+
+      allow update: if request.resource.data.email == resource.data.email
+        && (
+          // Managers change other people, except the CTO, to any role but CTO.
+          // (A second CTO left over from before these roles existed can be changed by a CTO.)
+          (isManager() && email != me() && (resource.data.role != 'owner' || isCto()) && assignableRole(request.resource.data.role))
+          // Everyone can edit their own profile, never their role.
+          || (isMember() && email == me() && request.resource.data.role == resource.data.role)
+        );
+
+      // Managers remove people, except the CTO; nobody removes themselves.
+      allow delete: if isManager() && email != me() && (resource.data.role != 'owner' || isCto());
+    }
+
+    // ---- Private per-person state (read markers) --------------------------------------
+    match /userState/{email} {
+      allow read, write: if isMember() && email == me();
+    }
+
+    // ---- Presence ("active now", who else has a doc open) ------------------------------
+    // Kept out of /members on purpose: these change every few minutes, and the rules above read
+    // /members on nearly every request.
+    match /presence/{email} {
+      allow read: if isMember();
+      allow write: if isMember() && email == me();
+    }
+
+    // ---- Meetings (voice and video rooms) -----------------------------------------------
+    // Sound and picture go directly between browsers; only the bookkeeping lives here.
+    function ownTranscript(room) {
+      return room.get('transcript', null) == null
+        || (room.transcript is map && room.transcript.get('by', '') == me());
+    }
+
+    match /meetings/{roomId} {
+      allow read: if isMember();
+      // CTO, CEO and admins manage rooms. Any member may flip a room's transcript switch (the app
+      // offers it to the first person in the room and to managers).
+      // A member can stop a transcript, or start one under their own name, and nothing else.
+      allow create: if isManager()
+        || (isMember() && request.resource.data.keys().hasOnly(['transcript']) && ownTranscript(request.resource.data));
+      allow update: if isManager()
+        || (isMember()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['transcript'])
+          && ownTranscript(request.resource.data));
+      allow delete: if isManager() && roomId != 'main';
+    }
+
+    // A room entry or a setup message is always written under the writer's own name. An entry's
+    // id is "<address>~<random>", so the id itself says whose it is.
+    function mine(peerId) {
+      return peerId is string
+        && peerId.size() > me().size() + 1
+        && peerId[0:me().size() + 1] == me() + '~';
+    }
+
+    // Who is in which room. You write only your own entry.
+    match /meetingPeers/{peerId} {
+      allow read: if isMember();
+      allow create: if isMember() && mine(peerId) && request.resource.data.email == me();
+      // Only your own entry: nobody can take over someone else's place in a room.
+      allow update: if isMember() && mine(peerId) && resource.data.email == me() && request.resource.data.email == me();
+      allow delete: if isMember() && (resource.data.email == me() || isManager());
+    }
+
+    // Connection setup messages. Sent as yourself, from your own room entry, and readable only by
+    // the person they are for. This is what stops anyone posing as someone else in a call.
+    match /meetingSignals/{id} {
+      allow create: if isMember()
+        && request.resource.data.email == me()
+        && mine(request.resource.data.from)
+        && request.resource.data.to is string
+        && request.resource.data.toEmail is string
+        && request.resource.data.to.size() > request.resource.data.toEmail.size() + 1
+        && request.resource.data.to[0:request.resource.data.toEmail.size() + 1] == request.resource.data.toEmail + '~'
+        && request.resource.data.data is string
+        && request.resource.data.data.size() < 60000;
+      allow read: if isMember() && resource.data.toEmail == me();
+      // The reader clears a message once read; the sender may clear one that was never picked up.
+      allow delete: if isMember() && (resource.data.toEmail == me() || resource.data.email == me());
+      allow update: if false;
+    }
+
+    // ---- Meeting notes -----------------------------------------------------------------
+    // One record per call: who was in it, what was said (if the listener was on) and the summary.
+    // Readable only by the people who were in the call, plus the CTO and CEO.
+    function inMeeting(note) {
+      return me() in note.attendees;
+    }
+
+    // The caller has an entry in this room right now.
+    function inRoom(peerId, room) {
+      return mine(peerId)
+        && get(/databases/$(database)/documents/meetingPeers/$(peerId)).data.room == room;
+    }
+
+    match /meetingNotes/{noteId} {
+      // A member may learn that a record does not exist (so the first person in can create it).
+      allow get: if isMember() && (resource == null || inMeeting(resource.data) || isExec());
+      allow list: if isMember() && (inMeeting(resource.data) || isExec());
+
+      // Opened by the first person into the room, with only themselves on it.
+      allow create: if isMember()
+        && request.resource.data.attendees == [me()]
+        && request.resource.data.createdBy == me()
+        && request.resource.data.live == true
+        && request.resource.data.beatAt == request.time
+        && request.resource.data.summary == null
+        && request.resource.data.room is string
+        && inRoom(request.resource.data.lastPeer, request.resource.data.room);
+
+      allow update: if isMember() && (
+        // Joining the call: add yourself, and only yourself, while the meeting is running and you
+        // are in its room. "Running" means marked live and seen alive by the server's own clock in
+        // the last five minutes, so a meeting that ended, or whose last person's laptop died,
+        // cannot be joined afterwards.
+        (!inMeeting(resource.data)
+          && resource.data.live == true
+          && request.time < resource.data.beatAt + duration.value(5, 'm')
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['attendees', 'lastPeer'])
+          && request.resource.data.attendees == resource.data.attendees.concat([me()])
+          && inRoom(request.resource.data.lastPeer, resource.data.room))
+        // The people in it, and the CTO and CEO, keep its notes: title, summary, when it ended.
+        // Who was there, which room and when it started can never be rewritten.
+        || ((inMeeting(resource.data) || isExec())
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['title', 'summary', 'live', 'endedAt', 'beatAt', 'transcribed'])
+          // A meeting can be closed, never reopened; its sign of life is always the server's time.
+          && (request.resource.data.live == resource.data.live || request.resource.data.live == false)
+          && (request.resource.data.beatAt == resource.data.beatAt || request.resource.data.beatAt == request.time))
+      );
+
+      // The CTO and CEO can delete any notes; anyone can delete the record of a call they were alone in.
+      allow delete: if isExec() || (isMember() && resource.data.attendees == [me()]);
+
+      function note() {
+        return get(/databases/$(database)/documents/meetingNotes/$(noteId)).data;
+      }
+
+      // What was said. Each line is written by the speaker's own computer, under their own name.
+      match /lines/{lineId} {
+        allow read: if isMember() && (inMeeting(note()) || isExec());
+        allow create: if isMember()
+          && inMeeting(note())
+          && request.resource.data.email == me()
+          && request.resource.data.text is string
+          && request.resource.data.text.size() <= 4000;
+        allow update: if false;
+        allow delete: if isExec() || (isMember() && note().attendees == [me()]);
+      }
+    }
+
+    // ---- Shared workspace data ---------------------------------------------------------
+    match /projects/{id} {
+      allow read, write: if isMember();
+    }
+
+    // Tasks: everyone reads and comments. CTO, CEO and admins change any task. A member changes
+    // their own: the ones assigned to them, and unassigned ones they added. A member cannot hand
+    // a task to someone else.
+    function ownTask(task) {
+      return task.get('assignee', null) == me()
+        || (task.get('assignee', null) == null && task.get('createdBy', '') == me());
+    }
+
+    match /tasks/{id} {
+      allow read: if isMember();
+      allow create: if isManager() || (isMember() && ownTask(request.resource.data));
+      allow update: if isManager()
+        || (isMember() && ownTask(resource.data) && ownTask(request.resource.data))
+        // Commenting bumps the count on a task that may belong to someone else.
+        || (isMember() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['commentCount', 'updatedAt']));
+      allow delete: if isManager() || (isMember() && ownTask(resource.data));
+
+      function taskPath() {
+        return /databases/$(database)/documents/tasks/$(id);
+      }
+
+      // May add or remove this task's files. A deleted task's leftover files can be cleared by anyone.
+      function canChangeFiles() {
+        return isManager() || (isMember() && (!exists(taskPath()) || ownTask(get(taskPath()).data)));
+      }
+
+      // Attached files, stored in pieces (see putBlob in store.js). Written once, never edited.
+      match /blobs/{blobId} {
+        allow read: if isMember();
+        allow delete: if canChangeFiles();
+        allow create: if canChangeFiles()
+          && request.resource.data.data is bytes
+          && request.resource.data.data.size() <= 1000000;
+        allow update: if false;
+      }
+
+      match /comments/{commentId} {
+        allow read: if isMember();
+        // You write comments as yourself. The one exception is undoing a task deletion, which
+        // restores the task and its comments (with their original authors) in a single batch.
+        // A restored comment that is not the caller's own must carry the caller's address in
+        // `restoredBy`, so it can never pass as something the named author just wrote.
+        allow create: if isMember()
+          && (request.resource.data.author == me()
+            || (request.resource.data.restoredBy == me()
+              && !exists(/databases/$(database)/documents/tasks/$(id))
+              && existsAfter(/databases/$(database)/documents/tasks/$(id))));
+        allow update: if isMember()
+          && resource.data.author == me()
+          && request.resource.data.author == me()
+          && request.resource.data.get('restoredBy', null) == resource.data.get('restoredBy', null);
+        // Deleting a task removes its comments, so any member may delete them.
+        allow delete: if isMember();
+      }
+    }
+
+    match /docs/{id} {
+      allow read, write: if isMember();
+    }
+
+    match /events/{id} {
+      allow read, write: if isMember();
+    }
+
+    match /activity/{id} {
+      allow read: if isMember();
+      allow create: if isMember() && request.resource.data.actor == me();
+      allow update: if false;
+      allow delete: if isManager();
+    }
+
+    // ---- Chat --------------------------------------------------------------------------
+    // Public channels are visible to every member. Direct messages only to their participants.
+    function canSeeChannel(channel) {
+      return channel.type == 'channel' || me() in channel.members;
+    }
+
+    // A direct message's id is its two participants' addresses. Because the id is checked against
+    // the participants, nobody can create a conversation under the id two other people would use.
+    function dmId(a, b) {
+      return 'dm_' + a + '__' + b;
+    }
+
+    match /channels/{channelId} {
+      allow read: if isMember() && canSeeChannel(resource.data);
+
+      allow create: if isMember()
+        && (
+          // Public channels may not squat on the ids reserved for direct messages.
+          (request.resource.data.type == 'channel' && !channelId.matches('dm_.*'))
+          || (request.resource.data.type == 'dm'
+            && request.resource.data.members is list
+            && request.resource.data.members.size() == 2
+            && request.resource.data.members[0] != request.resource.data.members[1]
+            && me() in request.resource.data.members
+            && (channelId == dmId(request.resource.data.members[0], request.resource.data.members[1])
+              || channelId == dmId(request.resource.data.members[1], request.resource.data.members[0])))
+        );
+
+      // A channel can never be turned into a DM or have its participants rewritten.
+      allow update: if isMember()
+        && canSeeChannel(resource.data)
+        && request.resource.data.type == resource.data.type
+        && request.resource.data.members == resource.data.members;
+
+      allow delete: if false;
+
+      function channel() {
+        return get(/databases/$(database)/documents/channels/$(channelId)).data;
+      }
+
+      // Files sent in this conversation: visible to exactly the people who can read it.
+      match /blobs/{blobId} {
+        allow read, delete: if isMember() && canSeeChannel(channel());
+        allow create: if isMember()
+          && canSeeChannel(channel())
+          && request.resource.data.data is bytes
+          && request.resource.data.data.size() <= 1000000;
+        allow update: if false;
+      }
+
+      match /messages/{messageId} {
+
+        allow read: if isMember() && canSeeChannel(channel());
+
+        allow create: if isMember()
+          && canSeeChannel(channel())
+          && request.resource.data.author == me();
+
+        // Anyone in the conversation may react; everything else about a message is its author's.
+        allow update: if isMember()
+          && canSeeChannel(channel())
+          && request.resource.data.author == resource.data.author
+          && request.resource.data.createdAt == resource.data.createdAt
+          && (resource.data.author == me()
+            || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions']));
+
+        allow delete: if isMember()
+          && canSeeChannel(channel())
+          && (resource.data.author == me() || isManager());
+      }
+    }
+  }
+}

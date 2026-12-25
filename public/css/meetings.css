@@ -1,0 +1,629 @@
+/* Meetings */
+
+/* ------------------------------------------------------------------ Rooms */
+
+.meet-intro {
+  margin-bottom: 16px;
+  color: var(--text-2);
+}
+
+.meet-rooms {
+  overflow: hidden;
+}
+
+.meet-room {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 72px;
+  padding: 0 16px;
+}
+
+.meet-room + .meet-room {
+  border-top: 1px solid var(--line);
+}
+
+.meet-room-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.meet-room-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.meet-room-name {
+  font-weight: 500;
+}
+
+.meet-room-people {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 20px;
+  margin-top: 4px;
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+
+.meet-recording {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+
+.meet-recording-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--negative);
+}
+
+/* ------------------------------------------------------------------ Meeting notes */
+
+.meet-notes {
+  margin-top: 40px;
+}
+
+.meet-notes-caption {
+  margin: 4px 0 12px;
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+
+.meet-notes-list {
+  overflow: hidden;
+}
+
+.meet-notes-empty {
+  padding: 16px;
+  color: var(--text-2);
+}
+
+.meet-notes-list > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.meet-note {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 64px;
+  padding: 0 16px;
+  color: var(--text);
+  transition: background-color var(--t-fast) var(--ease);
+}
+
+.meet-note:hover {
+  background: var(--hover);
+  text-decoration: none;
+}
+
+.meet-note:focus-visible {
+  outline-offset: -2px;
+}
+
+.meet-note-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.meet-note-title {
+  display: block;
+  font-weight: 500;
+}
+
+.meet-note-meta {
+  display: flex;
+  gap: 12px;
+  margin-top: 4px;
+  color: var(--text-3);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.meet-note-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.meet-note-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--positive);
+}
+
+/* One meeting's notes */
+
+.note-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  margin-left: -8px;
+  padding: 0 8px;
+  border-radius: var(--r-md);
+  color: var(--text-2);
+}
+
+.note-back:hover {
+  background: var(--hover);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.note-wait {
+  display: grid;
+  place-items: center;
+  padding: 48px 0;
+  color: var(--text-3);
+}
+
+.note {
+  max-width: 680px;
+  margin-inline: auto;
+  padding: 24px 0 72px;
+  overflow-wrap: anywhere;
+}
+
+.textarea.note-title {
+  min-height: 0;
+  font-size: var(--text-2xl);
+  line-height: 36px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.note-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 8px;
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+
+.note-summary {
+  margin-top: 32px;
+  font-size: var(--text-lg);
+  line-height: 26px;
+}
+
+.note-summary section + section {
+  margin-top: 24px;
+}
+
+.note-heading {
+  margin-bottom: 8px;
+  font-size: var(--text-lg);
+  line-height: 24px;
+  font-weight: 500;
+}
+
+.note-summary ul {
+  padding-left: 20px;
+  list-style: disc;
+}
+
+.note-summary li + li {
+  margin-top: 4px;
+}
+
+.note-summary li::marker {
+  color: var(--text-3);
+}
+
+.note-foot {
+  margin-top: 24px;
+  color: var(--text-3);
+  font-size: var(--text-xs);
+  line-height: 16px;
+}
+
+.note-status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 24px;
+  color: var(--text-2);
+}
+
+.note-status .spinner {
+  flex: none;
+}
+
+.note-nothing {
+  margin-top: 32px;
+  color: var(--text-2);
+}
+
+.note-transcript {
+  margin-top: 32px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.note-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  margin-left: -4px;
+  padding: 0 8px 0 4px;
+  border-radius: var(--r-sm);
+  font-size: var(--text-lg);
+  font-weight: 500;
+}
+
+.note-toggle:hover {
+  background: var(--hover);
+}
+
+.note-toggle .icon {
+  color: var(--text-3);
+  transition: transform var(--t-fast) var(--ease);
+}
+
+.note-toggle[aria-expanded='true'] .icon {
+  transform: rotate(90deg);
+}
+
+.note-block {
+  margin-top: 16px;
+  line-height: 22px;
+}
+
+.note-speaker {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-weight: 500;
+}
+
+.note-speaker time {
+  color: var(--text-3);
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+  font-weight: 400;
+}
+
+/* ------------------------------------------------------------------ Stage */
+
+.meet-page .page-body {
+  overflow: hidden;
+}
+
+/* The marker says that people are being recorded, so a long room name gives way to it */
+.meet-page .page-meta {
+  flex: none;
+}
+
+.meet {
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+  grid-template-areas: 'stage' 'foot';
+  height: 100%;
+}
+
+.meet.has-transcript {
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) 320px;
+  grid-template-areas: 'stage transcript' 'foot transcript';
+}
+
+.meet-stage {
+  grid-area: stage;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--page-pad) var(--page-pad) 8px;
+  overflow: hidden auto;
+}
+
+.meet-joining {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: auto;
+  color: var(--text-2);
+}
+
+.meet-tiles {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 100%;
+  margin: auto;
+}
+
+.meet-tile {
+  position: relative;
+  flex: none;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--r-lg);
+  background: var(--raised);
+  overflow: hidden;
+}
+
+.meet-tile.is-first {
+  order: -1;
+}
+
+/* Drawn over the picture, so it is never covered and never moves the grid */
+.meet-tile::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--line);
+  pointer-events: none;
+  transition: box-shadow var(--t-fast) var(--ease);
+}
+
+.meet-tile.is-speaking::after {
+  box-shadow: inset 0 0 0 2px var(--positive);
+}
+
+.meet-tile video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.meet-tile video.is-screen {
+  object-fit: contain;
+}
+
+.meet-tile video.is-mirrored {
+  transform: scaleX(-1);
+}
+
+.meet-tile-person {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 100%;
+}
+
+/* Room for the name, which would otherwise sit on the picture */
+.meet-tile.is-small .meet-tile-person {
+  gap: 0;
+  padding-bottom: 24px;
+}
+
+.meet-tile-person .avatar {
+  background: var(--surface);
+}
+
+.meet-tile-person.is-waiting .avatar {
+  opacity: 0.5;
+}
+
+.meet-tile-state {
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+
+.meet-tile-name {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: calc(100% - 16px);
+  height: 24px;
+  padding: 0 8px;
+  border-radius: var(--r-xs);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-xs);
+}
+
+.meet-tile-name .icon {
+  color: var(--text-2);
+}
+
+/* ------------------------------------------------------------------ Controls */
+
+.meet-foot {
+  grid-area: foot;
+  padding: 8px var(--page-pad) 24px;
+}
+
+.meet-status {
+  margin-bottom: 8px;
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.meet-status:empty {
+  display: none;
+}
+
+.meet-controls {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.meet-control {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  color: var(--text);
+  transition: background-color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+
+.meet-control:hover:not(:disabled),
+.meet-control.is-open {
+  background: var(--raised);
+}
+
+.meet-control:disabled {
+  opacity: 0.5;
+}
+
+.meet-control.is-off {
+  border-color: transparent;
+  background: var(--negative-soft);
+  color: var(--negative);
+}
+
+.meet-control.is-off:hover {
+  border-color: var(--negative);
+  background: var(--negative-soft);
+}
+
+.meet-control.is-on {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.meet-control.is-on:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.btn.meet-leave {
+  height: 44px;
+  margin-left: 8px;
+  padding: 0 16px;
+  border-radius: var(--r-lg);
+}
+
+.meet-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 296px;
+  padding: 16px;
+}
+
+.meet-settings:focus-visible {
+  outline: none;
+}
+
+/* Messages float above the controls, so muting is never covered */
+body:has(.meet) .toast-host {
+  bottom: 92px;
+}
+
+/* ------------------------------------------------------------------ Transcript */
+
+.meet-transcript {
+  grid-area: transcript;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-left: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.meet-transcript-title {
+  flex: none;
+  padding: 16px 16px 8px;
+}
+
+.meet-transcript-status {
+  flex: none;
+  margin: 0 16px 8px;
+  padding: 8px 12px;
+  border-radius: var(--r-md);
+  background: var(--raised);
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+
+.meet-lines {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 16px 16px;
+}
+
+.meet-lines:focus-visible {
+  outline-offset: -2px;
+}
+
+.meet-line {
+  overflow-wrap: anywhere;
+}
+
+.meet-line + .meet-line {
+  margin-top: 4px;
+}
+
+.meet-line-name {
+  display: block;
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+
+.meet-line + .meet-line > .meet-line-name {
+  margin-top: 12px;
+}
+
+.meet-lines-empty {
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+
+/* ------------------------------------------------------------------ Small screens */
+
+@media (max-width: 1080px) {
+  .meet.has-transcript {
+    grid-template: minmax(0, 1fr) minmax(0, 34%) auto / minmax(0, 1fr);
+    grid-template-areas: 'stage' 'transcript' 'foot';
+  }
+
+  .meet-transcript {
+    margin-top: 8px;
+    border-left: 0;
+    border-block: 1px solid var(--line);
+  }
+
+  .meet-transcript-title {
+    padding-top: 12px;
+  }
+
+  .meet.has-transcript .meet-foot {
+    padding-top: 12px;
+  }
+}
+
+@media (max-width: 480px) {
+  .meet-foot {
+    padding-bottom: 16px;
+  }
+
+  .btn.meet-leave {
+    width: 44px;
+    margin-left: 0;
+    padding: 0;
+  }
+
+  .meet-leave > span {
+    display: none;
+  }
+}

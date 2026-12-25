@@ -1,0 +1,827 @@
+/* Docs: page tree, reading column, editor. Uses tokens from base.css. */
+
+.doc-page > .page-body {
+  overflow: hidden;
+}
+
+.doc-layout {
+  position: relative;
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  height: 100%;
+}
+
+/* ------------------------------------------------------------------ Header */
+
+.icon-btn.doc-tree-open {
+  display: none;
+}
+
+.doc-crumbs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--text-3);
+  line-height: 24px;
+}
+
+.doc-crumb {
+  color: var(--text-2);
+}
+
+a.doc-crumb {
+  max-width: 200px;
+  border-radius: var(--r-xs);
+  transition: color var(--t-fast) var(--ease);
+}
+
+a.doc-crumb.is-root {
+  flex: none;
+}
+
+a.doc-crumb:hover {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.doc-crumb.is-current {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.doc-crumb.is-untitled {
+  color: var(--text-3);
+}
+
+.doc-crumb-sep {
+  flex: none;
+}
+
+.icon-btn.doc-pin.is-active {
+  color: var(--accent-ink);
+}
+
+/* ------------------------------------------------------------------ Page tree */
+
+.doc-tree {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.doc-tree-top {
+  flex: none;
+  padding: 12px 8px 4px;
+}
+
+.doc-new {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: var(--r-md);
+  color: var(--text-2);
+  transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+
+.doc-new:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.doc-tree-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 8px 24px;
+}
+
+.doc-tree-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.doc-tree-group + .doc-tree-group {
+  margin-top: 16px;
+}
+
+.doc-tree-label {
+  padding: 4px 8px;
+  color: var(--text-3);
+  font-size: var(--text-xs);
+  line-height: 16px;
+}
+
+.doc-tree-empty {
+  padding: 4px 8px;
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+
+.doc-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 32px;
+  flex: none;
+  padding-left: calc(4px + var(--depth, 0) * 16px);
+  padding-right: 4px;
+  border-radius: var(--r-md);
+  color: var(--text-2);
+  transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+
+.doc-row:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.doc-row.is-active {
+  background: var(--active);
+  color: var(--text);
+  font-weight: 500;
+}
+
+.doc-row.is-dragging {
+  opacity: 0.5;
+}
+
+.doc-row.is-drop-inside {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+
+.doc-row.is-drop-before::after,
+.doc-row.is-drop-after::after {
+  content: '';
+  position: absolute;
+  left: calc(20px + var(--depth, 0) * 16px);
+  right: 4px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.doc-row.is-drop-before::after {
+  top: -2px;
+}
+
+.doc-row.is-drop-after::after {
+  bottom: -2px;
+}
+
+.doc-row.is-drop-child::after {
+  left: calc(36px + var(--depth, 0) * 16px);
+}
+
+.doc-row-toggle {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 16px;
+  height: 24px;
+  border-radius: var(--r-xs);
+  color: var(--text-3);
+}
+
+button.doc-row-toggle:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.doc-row-toggle .icon {
+  transition: transform var(--t-fast) var(--ease);
+}
+
+.doc-row-toggle.is-open .icon {
+  transform: rotate(90deg);
+}
+
+.doc-row-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding-left: 4px;
+  border-radius: var(--r-sm);
+  color: inherit;
+}
+
+.doc-row-link:hover {
+  text-decoration: none;
+}
+
+.doc-row-link:focus-visible {
+  outline-offset: -2px;
+}
+
+.doc-row-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--text-3);
+}
+
+/* Actions take no room until the row is hovered or reached with the keyboard */
+.doc-row-actions {
+  display: flex;
+  flex: none;
+  width: 0;
+  overflow: hidden;
+  opacity: 0;
+}
+
+.doc-row:hover .doc-row-actions,
+.doc-row:has(:focus-visible) .doc-row-actions {
+  width: auto;
+  padding-left: 4px;
+  overflow: visible;
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .doc-row .doc-row-actions {
+    width: auto;
+    overflow: visible;
+    opacity: 1;
+  }
+}
+
+.doc-tree-scrim {
+  display: none;
+}
+
+/* ------------------------------------------------------------------ Page */
+
+.doc-scroll {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow-y: auto;
+}
+
+.doc-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+
+.doc-toolbar-inner {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 768px;
+  height: 40px;
+  margin: 0 auto;
+  padding: 0 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.icon-btn.doc-tool {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-sm);
+  color: var(--text-2);
+}
+
+.icon-btn.doc-tool:focus-visible,
+.doc-tool-style:focus-visible {
+  outline-offset: -2px;
+}
+
+.icon-btn.doc-tool.is-active {
+  background: var(--active);
+  color: var(--text);
+}
+
+.icon-btn.doc-tool:disabled {
+  color: var(--text-3);
+  opacity: 0.5;
+}
+
+.doc-tool-style {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  flex: none;
+  width: 124px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: var(--r-sm);
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+
+.doc-tool-style:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.doc-tool-gap {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  margin: 0 6px;
+  background: var(--line-strong);
+}
+
+.doc-column {
+  display: flex;
+  flex-direction: column;
+  max-width: 768px;
+  min-height: calc(100% - 41px);
+  margin: 0 auto;
+  padding: 56px 24px 0;
+}
+
+.doc-title {
+  display: block;
+  flex: none;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 32px;
+  line-height: 40px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  resize: none;
+  overflow: hidden;
+}
+
+.doc-title:focus-visible,
+.doc-body:focus-visible {
+  outline: none;
+}
+
+.doc-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 20px;
+  margin-top: 8px;
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+
+.doc-meta-status {
+  flex: none;
+}
+
+.doc-meta-here {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  margin-left: auto;
+}
+
+/* Clicking anywhere under the text continues writing */
+.doc-tail {
+  flex: 1;
+  min-height: 160px;
+  cursor: text;
+}
+
+.doc-starters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 16px;
+  font-size: var(--text-sm);
+}
+
+.doc-starters .muted {
+  margin-right: 4px;
+}
+
+.doc-starter {
+  height: 28px;
+  padding: 0 8px;
+  border-radius: var(--r-sm);
+  color: var(--text-2);
+  transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+
+.doc-starter:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* ------------------------------------------------------------------ Writing */
+
+.doc-body {
+  position: relative;
+  flex: none;
+  margin-top: 32px;
+  color: var(--text);
+  font-size: 16px;
+  line-height: 26px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  caret-color: var(--accent);
+}
+
+.doc-body[data-empty='true']::before {
+  content: attr(data-placeholder);
+  position: absolute;
+  inset: 0 0 auto;
+  color: var(--text-3);
+  pointer-events: none;
+}
+
+.doc-body > * {
+  margin: 0 0 12px;
+}
+
+.doc-body > :last-child {
+  margin-bottom: 0;
+}
+
+.doc-body h1,
+.doc-body h2,
+.doc-body h3 {
+  font-weight: 500;
+  text-wrap: pretty;
+}
+
+.doc-body h1 {
+  margin: 40px 0 12px;
+  font-size: 24px;
+  line-height: 32px;
+  letter-spacing: -0.01em;
+}
+
+.doc-body h2 {
+  margin: 32px 0 8px;
+  font-size: 20px;
+  line-height: 28px;
+}
+
+.doc-body h3 {
+  margin: 24px 0 4px;
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.doc-body h1 + h2,
+.doc-body h2 + h3 {
+  margin-top: 12px;
+}
+
+.doc-body > :first-child {
+  margin-top: 0;
+}
+
+.doc-body b,
+.doc-body strong {
+  font-weight: 500;
+}
+
+.doc-body.is-formatting b,
+.doc-body.is-formatting strong {
+  font-weight: 700;
+}
+
+.doc-body a {
+  color: var(--accent-ink);
+  text-decoration: underline;
+  text-decoration-color: var(--accent-line);
+  text-underline-offset: 3px;
+  cursor: text;
+}
+
+.doc-body a:hover {
+  text-decoration-color: currentColor;
+}
+
+.doc-body mark {
+  padding: 0 2px;
+  border-radius: var(--r-xs);
+  background: var(--warning-soft);
+  color: inherit;
+}
+
+.doc-body code {
+  padding: 2px 4px;
+  border-radius: var(--r-xs);
+  background: var(--raised);
+  font-family: var(--mono);
+  font-size: 14px;
+}
+
+.doc-body pre {
+  margin-block: 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--raised);
+  font-family: var(--mono);
+  font-size: 14px;
+  line-height: 24px;
+  white-space: pre-wrap;
+  tab-size: 2;
+}
+
+.doc-body blockquote {
+  margin-block: 16px;
+  padding: 0 0 0 16px;
+  border-left: 1px solid var(--text-3);
+  color: var(--text-2);
+}
+
+.doc-body hr {
+  height: 1px;
+  margin: 24px 0;
+  border: 0;
+  background: var(--line-strong);
+}
+
+.doc-body ul,
+.doc-body ol {
+  padding-left: 24px;
+}
+
+.doc-body ul {
+  list-style: disc;
+}
+
+.doc-body ol {
+  list-style: decimal;
+  font-variant-numeric: tabular-nums;
+}
+
+.doc-body ol ol {
+  list-style: lower-alpha;
+}
+
+.doc-body li + li,
+.doc-body li > ul,
+.doc-body li > ol {
+  margin-top: 4px;
+}
+
+.doc-body li::marker {
+  color: var(--text-3);
+}
+
+/* Checklist. The box lives in the item's left padding; the editor toggles it by click position. */
+.doc-body ul[data-type='todo'] {
+  padding-left: 0;
+  list-style: none;
+}
+
+.doc-body ul[data-type='todo'] > li {
+  position: relative;
+  padding-left: 24px;
+}
+
+.doc-body ul[data-type='todo'] > li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 5px;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--text-3);
+  border-radius: var(--r-xs);
+  cursor: pointer;
+  transition: background-color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
+}
+
+.doc-body ul[data-type='todo'] > li:hover::before {
+  border-color: var(--positive);
+}
+
+.doc-body ul[data-type='todo'] > li[data-checked='true']::before {
+  border-color: var(--positive);
+  background: var(--positive);
+}
+
+.doc-body ul[data-type='todo'] > li[data-checked='true']::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 8px;
+  width: 4px;
+  height: 8px;
+  border: solid var(--surface);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+
+.doc-body ul[data-type='todo'] > li[data-checked='true'] {
+  color: var(--text-3);
+  text-decoration: line-through;
+  text-decoration-color: var(--text-3);
+}
+
+/* inline-block stops the parent's strike-through from running into nested items */
+.doc-body li[data-checked='true'] > ul,
+.doc-body li[data-checked='true'] > ol {
+  display: inline-block;
+  width: 100%;
+  color: var(--text);
+}
+
+/* ------------------------------------------------------------------ Floating menus */
+
+.doc-slash {
+  position: fixed;
+  z-index: 20;
+  width: 232px;
+}
+
+.doc-link-card {
+  position: fixed;
+  z-index: 19;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  max-width: min(320px, calc(100vw - 16px));
+  padding: 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+}
+
+.doc-link-open {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: var(--r-md);
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+
+.doc-link-open:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.doc-link-card .icon-btn {
+  border-radius: var(--r-md);
+}
+
+/* ------------------------------------------------------------------ All pages */
+
+.doc-index {
+  max-width: 928px;
+  margin: 0 auto;
+  padding: 32px 24px 48px;
+}
+
+.doc-index-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 8px;
+  margin-bottom: 16px;
+}
+
+.doc-index-title {
+  font-size: var(--text-xl);
+  line-height: 28px;
+  font-weight: 500;
+}
+
+.doc-index-new {
+  margin-left: auto;
+}
+
+.doc-index-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 8px;
+  border-radius: var(--r-md);
+  color: var(--text);
+  transition: background-color var(--t-fast) var(--ease);
+}
+
+.doc-index-list li + li {
+  border-top: 1px solid var(--line);
+}
+
+.doc-index-row:hover {
+  background: var(--hover);
+  text-decoration: none;
+}
+
+.doc-index-row .icon {
+  color: var(--text-3);
+}
+
+.doc-index-name {
+  flex: 0 1 auto;
+}
+
+.doc-index-path {
+  flex: 0 4 auto;
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+
+.doc-index-when {
+  flex: none;
+  margin-left: auto;
+  padding-left: 16px;
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+
+.doc-empty {
+  padding-top: 20vh;
+}
+
+/* ------------------------------------------------------------------ Narrow: the tree becomes a panel */
+
+@media (max-width: 1080px) {
+  .doc-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .icon-btn.doc-tree-open {
+    display: inline-grid;
+    margin-left: -8px;
+  }
+
+  .doc-tree {
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: 11;
+    width: min(288px, 86%);
+    border-right-color: var(--line-strong);
+    box-shadow: var(--shadow-lg);
+    visibility: hidden;
+    transform: translateX(-16px);
+    opacity: 0;
+    transition: transform var(--t-menu) var(--ease), opacity var(--t-menu) var(--ease);
+  }
+
+  .doc-tree.is-open {
+    visibility: visible;
+    transform: none;
+    opacity: 1;
+  }
+
+  .doc-tree-scrim {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    background: var(--scrim);
+  }
+}
+
+@media (max-width: 860px) {
+  .icon-btn.doc-tree-open {
+    margin-left: -8px;
+  }
+
+  .doc-column {
+    padding: 32px 16px 0;
+  }
+
+  .doc-toolbar-inner {
+    padding: 0 8px;
+  }
+
+  .doc-title {
+    font-size: 28px;
+    line-height: 36px;
+  }
+
+  .doc-index {
+    padding: 24px 8px 48px;
+  }
+
+  .doc-crumbs .is-parent,
+  .doc-index-path {
+    display: none;
+  }
+}
