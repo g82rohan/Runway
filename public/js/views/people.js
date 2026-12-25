@@ -6,6 +6,7 @@ import { nav } from '../router.js';
 import { getThemePref, setThemePref } from '../theme.js';
 import { notifySupported, notifyPermission, notifyEnabled, setNotify } from '../notify.js';
 import { Page, Button, IconButton, Avatar, Icon, Tabs, Kbd, Modal, Field, Select, openMenu, showOverlay, confirmDialog, toast } from '../ui.js';
+import { EMAILJS } from '../config.js';
 import { cx, isMac, isValidEmail, firstName, nameFromEmail, timeAgo, formatDate, toDateStr, copyText } from '../util.js';
 
 const appLink = () => (location.origin + location.pathname).replace(/(index\.html)?$/, '').replace(/\/$/, '');
@@ -37,6 +38,46 @@ function inviteEmail(address, role) {
     firstName(me) || me,
   ].join('\n');
   return `mailto:${encodeURIComponent(address)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
+const autoInvites = () => Boolean(EMAILJS && EMAILJS.serviceId && EMAILJS.templateId && EMAILJS.publicKey);
+
+// Sends the invitation through EmailJS. Rejects if it could not be sent.
+async function sendInvite(address, role) {
+  const res = await fetch('https://api.emailjs.com/api/v1.0/email/send', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      service_id: EMAILJS.serviceId,
+      template_id: EMAILJS.templateId,
+      user_id: EMAILJS.publicKey,
+      template_params: {
+        to_email: address,
+        org: (db.workspace && db.workspace.name) || 'our team',
+        inviter_name: memberName(myEmail()),
+        inviter_email: myEmail(),
+        link: appLink(),
+        role: roleLabel(role),
+      },
+    }),
+  });
+  if (!res.ok) throw new Error(`EmailJS ${res.status}`);
+}
+
+// Invites someone: sent automatically when an email service is set up, otherwise (or if sending
+// fails) as a draft in the inviter's own mail app. Resolves with how it went.
+async function invite(address, role) {
+  if (autoInvites()) {
+    try {
+      await sendInvite(address, role);
+      toast(`Invitation sent to ${address}`);
+      return 'sent';
+    } catch {
+      toast('The invitation could not be sent automatically, so a draft has opened instead');
+    }
+  }
+  openInvite(address, role);
+  return 'draft';
 }
 
 function openInvite(address, role) {
@@ -138,7 +179,7 @@ function manage(anchor, m, name) {
         },
       })),
       { divider: true },
-      !m.joinedAt && { label: 'Email the invitation', icon: 'mail', onSelect: () => openInvite(m.id, m.role) },
+      !m.joinedAt && { label: 'Email the invitation', icon: 'mail', onSelect: () => invite(m.id, m.role) },
       !m.joinedAt && { label: 'Copy sign-in link', icon: 'link', onSelect: copyLink },
       { label: 'Remove from workspace', icon: 'x', danger: true, onSelect: () => confirmRemove(m, name) },
     ],
@@ -171,6 +212,7 @@ function AddPerson({ close }) {
   const [role, setRole] = useState('member');
   const [problem, setProblem] = useState('');
   const [added, setAdded] = useState(null);
+  const [how, setHow] = useState('');
   const input = useRef(null);
   const copy = useRef(null);
 
@@ -191,7 +233,7 @@ function AddPerson({ close }) {
     setProblem('');
     setAdded(address);
     inviteMember(address, role).then(
-      () => openInvite(address, role),
+      () => invite(address, role).then(setHow),
       () => {
         setAdded(null);
         setProblem('They could not be added. Try again');
@@ -204,11 +246,11 @@ function AddPerson({ close }) {
       title="Send the invitation"
       close=${close}
       width=${440}
-      footer=${html`<${Button} variant="ghost" onClick=${() => (setEmail(''), setRole('member'), setAdded(null))}>Add another<//><${Button} variant="primary" onClick=${close}>Done<//>`}
+      footer=${html`<${Button} variant="ghost" onClick=${() => (setEmail(''), setRole('member'), setHow(''), setAdded(null))}>Add another<//><${Button} variant="primary" onClick=${close}>Done<//>`}
     >
       <div class="form">
-        <p class="dialog-text"><span class="people-added mono">${added}</span> is on the list. An invitation email has opened in your mail app, ready to send.</p>
-        <div><${Button} icon="mail" onClick=${() => openInvite(added, role)}>Open the email again<//></div>
+        <p class="dialog-text"><span class="people-added mono">${added}</span> is on the list. ${how === 'sent' ? 'An invitation email is on its way to them.' : how === 'draft' ? 'An invitation email has opened in your mail app, ready to send.' : 'Sending the invitation…'}</p>
+        ${how === 'draft' && html`<div><${Button} icon="mail" onClick=${() => openInvite(added, role)}>Open the email again<//></div>`}
         <div class="people-link" ref=${copy}>
           <input class="input mono" readonly aria-label="Sign-in link" value=${appLink()} onFocus=${(e) => e.target.select()} />
           <${Button} icon="copy" onClick=${copyLink}>Copy<//>

@@ -13,5 +13,12 @@ export const firebaseConfig = {
 //   { urls: 'turn:global.relay.metered.ca:443', username: '...', credential: '...' }
 export const TURN_SERVERS = [];
 
+// Invitation emails. With these three values from an EmailJS account (emailjs.com, free plan),
+// adding someone sends them the invitation automatically. While they are empty, a ready-to-send
+// draft opens in the inviter's mail app instead. The public key is meant to be shipped to the
+// browser; restrict it to this site's address under Account, Security in EmailJS.
+// The template receives: to_email, org, inviter_name, inviter_email, link, role.
+export const EMAILJS = { serviceId: '', templateId: '', publicKey: '' };
+
 export const APP_NAME = 'Runway';
 export const ORG_NAME = 'Your team'; // shown next to the app name and on the sign-in screen
