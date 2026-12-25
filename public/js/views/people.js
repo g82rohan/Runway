@@ -1,7 +1,7 @@
 // People (who can open the workspace) and Settings (me, the look, the workspace).
 
 import { html, useState, useEffect, useRef, useReducer } from '../lib.js';
-import { useDb, myEmail, canManage, canManageMember, isManagerRole, roleLabel, ASSIGNABLE_ROLES, isOnline, memberName, channelHref, openDm, inviteMember, removeMember, updateMember, updateProfile, updateWorkspace, signOut } from '../data.js';
+import { db, useDb, myEmail, canManage, canManageMember, isManagerRole, roleLabel, ASSIGNABLE_ROLES, isOnline, memberName, channelHref, openDm, inviteMember, removeMember, updateMember, updateProfile, updateWorkspace, signOut } from '../data.js';
 import { nav } from '../router.js';
 import { getThemePref, setThemePref } from '../theme.js';
 import { notifySupported, notifyPermission, notifyEnabled, setNotify } from '../notify.js';
@@ -13,6 +13,38 @@ const appLink = () => (location.origin + location.pathname).replace(/(index\.htm
 async function copyLink() {
   await copyText(appLink());
   toast('Link copied');
+}
+
+// The invitation, opened as a ready-to-send draft in the inviter's own mail app. Runway has no
+// mail server, so the email comes from the person who added them, which is also the address the
+// newcomer is most likely to trust.
+function inviteEmail(address, role) {
+  const org = (db.workspace && db.workspace.name) || 'our team';
+  const me = memberName(myEmail());
+  const subject = `You're invited to ${org} on Runway`;
+  const body = [
+    'Hi,',
+    '',
+    `I've added you to Runway, ${org}'s private workspace. It's where we keep our tasks, docs, conversations, calendar and meetings in one place.`,
+    '',
+    'To get in:',
+    `1. Open ${appLink()}`,
+    `2. Click "Continue with Google" and choose ${address}`,
+    '',
+    `Only that exact Google account will work. You're set up as ${roleLabel(role)}.`,
+    '',
+    'See you inside,',
+    firstName(me) || me,
+  ].join('\n');
+  return `mailto:${encodeURIComponent(address)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
+function openInvite(address, role) {
+  const a = document.createElement('a');
+  a.href = inviteEmail(address, role);
+  document.body.append(a);
+  a.click();
+  a.remove();
 }
 
 /* ---------------------------------------------------------------- People */
@@ -106,6 +138,7 @@ function manage(anchor, m, name) {
         },
       })),
       { divider: true },
+      !m.joinedAt && { label: 'Email the invitation', icon: 'mail', onSelect: () => openInvite(m.id, m.role) },
       !m.joinedAt && { label: 'Copy sign-in link', icon: 'link', onSelect: copyLink },
       { label: 'Remove from workspace', icon: 'x', danger: true, onSelect: () => confirmRemove(m, name) },
     ],
@@ -157,26 +190,30 @@ function AddPerson({ close }) {
     if (members.some((m) => m.id === address)) return fail(address === myEmail() ? 'That is your own address' : `${memberName(address)} is already on the list`);
     setProblem('');
     setAdded(address);
-    inviteMember(address, role).catch(() => {
-      setAdded(null);
-      setProblem('They could not be added. Try again');
-    });
+    inviteMember(address, role).then(
+      () => openInvite(address, role),
+      () => {
+        setAdded(null);
+        setProblem('They could not be added. Try again');
+      },
+    );
   };
 
   if (added) {
     return html`<${Modal}
-      title="Send them this link"
+      title="Send the invitation"
       close=${close}
       width=${440}
       footer=${html`<${Button} variant="ghost" onClick=${() => (setEmail(''), setRole('member'), setAdded(null))}>Add another<//><${Button} variant="primary" onClick=${close}>Done<//>`}
     >
       <div class="form">
-        <p class="dialog-text"><span class="people-added mono">${added}</span> is on the list. Runway does not send email, so share the link yourself.</p>
+        <p class="dialog-text"><span class="people-added mono">${added}</span> is on the list. An invitation email has opened in your mail app, ready to send.</p>
+        <div><${Button} icon="mail" onClick=${() => openInvite(added, role)}>Open the email again<//></div>
         <div class="people-link" ref=${copy}>
           <input class="input mono" readonly aria-label="Sign-in link" value=${appLink()} onFocus=${(e) => e.target.select()} />
           <${Button} icon="copy" onClick=${copyLink}>Copy<//>
         </div>
-        <p class="field-hint">They open it and sign in with that Google account. No other address will work.</p>
+        <p class="field-hint">Or share the link yourself. They sign in with that Google account; no other address will work.</p>
       </div>
     <//>`;
   }
