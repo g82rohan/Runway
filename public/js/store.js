@@ -8,6 +8,7 @@
 //   onAuth(cb(user|null))                    user = { email, name, photo, uid }
 //   signIn(), signOut()                      -> Promise   (signing out also clears the offline cache)
 //   clearCache()                             -> Promise   (firebase: needs a reload afterwards)
+//   googleToken(), askGoogleToken(), dropGoogleToken()   firebase only: access to the person's own Google Calendar (js/gcal.js)
 //   watch(path, opts, onData, onError)       -> unsubscribe.  opts = { where:[[field,op,value]], orderBy:[field,'asc'|'desc'], limit, limitToLast }
 //   watchDoc(path, id, onData, onError)      -> unsubscribe
 //   get(path, id)                            -> Promise<doc|null>   (asks the server; throws when offline and not cached)
@@ -26,11 +27,13 @@
 //   removeBlob(path, id, chunks)             -> Promise
 // Documents are plain objects with an `id` field added on read. Timestamps are millisecond numbers.
 
-import { firebaseConfig } from './config.js';
+import { firebaseConfig, GOOGLE_CALENDAR } from './config.js';
 
 const FIREBASE_VERSION = '11.6.0';
 const isLocalhost = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) || location.hostname.endsWith('.localhost');
 const hasConfig = Boolean(firebaseConfig && firebaseConfig.apiKey);
+// The narrowest calendar permission Google offers: calendars this app made, and nothing else.
+const CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.app.created';
 
 // 'firebase' | 'local' | 'unconfigured'
 // On localhost the app runs on the demo data, so development never touches the real workspace.
@@ -74,6 +77,13 @@ function createFirebaseStore() {
   let authApi = null;
   let auth = null;
   let fdb = null;
+  let googleToken = null; // { value, until }
+
+  // Signing in with Google also returns a token for Google's own services (the calendar mirror).
+  const keepGoogleToken = (result) => {
+    const cred = result && authApi.GoogleAuthProvider.credentialFromResult(result);
+    if (cred && cred.accessToken) googleToken = { value: cred.accessToken, until: Date.now() + 50 * 60 * 1000 };
+  };
 
   const col = (path) => fs.collection(fdb, ...path.split('/'));
   const ref = (path, id) => fs.doc(fdb, ...path.split('/'), id);
@@ -100,6 +110,8 @@ function createFirebaseStore() {
       authApi = authMod;
       const app = appMod.initializeApp(firebaseConfig);
       auth = authMod.getAuth(app);
+      // Sign-in that fell back to a full-page redirect comes back here.
+      authMod.getRedirectResult(auth).then(keepGoogleToken, () => {});
       try {
         // Persistent cache: the app paints from disk on reload and works through short offline gaps.
         fdb = fsMod.initializeFirestore(app, {
@@ -121,9 +133,10 @@ function createFirebaseStore() {
 
     async signIn() {
       const provider = new authApi.GoogleAuthProvider();
+      if (GOOGLE_CALENDAR) provider.addScope(CALENDAR_SCOPE);
       provider.setCustomParameters({ prompt: 'select_account' });
       try {
-        await authApi.signInWithPopup(auth, provider);
+        keepGoogleToken(await authApi.signInWithPopup(auth, provider));
       } catch (err) {
         if (err && (err.code === 'auth/popup-blocked' || err.code === 'auth/operation-not-supported-in-this-environment')) {
           await authApi.signInWithRedirect(auth, provider);
@@ -132,6 +145,31 @@ function createFirebaseStore() {
         if (err && (err.code === 'auth/popup-closed-by-user' || err.code === 'auth/cancelled-popup-request')) return;
         throw err;
       }
+    },
+
+    // A Google access token for the person's own calendar, or null. Kept in memory only; Google
+    // issues them for about an hour.
+    googleToken() {
+      return googleToken && googleToken.until > Date.now() ? googleToken.value : null;
+    },
+    dropGoogleToken() {
+      googleToken = null;
+    },
+    // Asks Google for a fresh token for the signed-in account. Opens a window, so call it from a
+    // click. It closes by itself when access was already given. Resolves to the token or null.
+    async askGoogleToken() {
+      const u = auth.currentUser;
+      if (!u) return null;
+      const provider = new authApi.GoogleAuthProvider();
+      if (GOOGLE_CALENDAR) provider.addScope(CALENDAR_SCOPE);
+      provider.setCustomParameters({ login_hint: u.email || '' });
+      try {
+        keepGoogleToken(await authApi.reauthenticateWithPopup(u, provider));
+      } catch (err) {
+        console.warn('[store] Google Calendar access was not given', err && err.code);
+        return null;
+      }
+      return this.googleToken();
     },
 
     async signOut() {

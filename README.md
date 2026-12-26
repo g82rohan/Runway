@@ -73,6 +73,10 @@ These add no controls to the screens until you use them.
   desktop notification when Runway is in a background tab (turn it on in Settings), or a small
   toast when you are in Runway but looking at something else.
 - **Rename in place.** Click a project's name to rename it.
+- **Google Calendar (optional, off by default).** Signing in also makes a calendar in each person's
+  own Google Calendar, named after your team ("Your team Runway"), and copies the Runway calendar
+  into it: events, and task due dates as all-day entries. People who were already signed in are
+  asked once. See [Google Calendar](#google-calendar) for how it works and how to turn it on.
 
 ## How it is built
 
@@ -95,6 +99,7 @@ public/
   js/util.js            dates, search scoring, HTML sanitizer
   js/router.js          hash router
   js/actions.js         cross-screen entry points
+  js/gcal.js            optional mirror of the calendar into each person's Google Calendar
   js/views/             one module per screen, loaded on demand
 firestore.rules         who can read and write what
 firebase.json           hosting config and security headers
@@ -167,6 +172,7 @@ One-time setup (needs the Firebase CLI: `npm install -g firebase-tools`, then `f
 3. Put the project id in `.firebaserc`, and in `firebase.json` replace `YOUR-PROJECT-ID` in the
    Content-Security-Policy's `frame-src` (sign-in is blocked until it matches your `authDomain`).
 4. Set `ORG_NAME` in `public/js/config.js` to your team's name.
+5. Optional: turn on the [Google Calendar](#google-calendar) mirror.
 
 Every deploy after that:
 
@@ -205,6 +211,35 @@ exact Google account. Removing them from People blocks every new request from th
 - Interface craft follows [unslop](https://github.com/heydamir/unslop) by Damir Sokolovsky ([@heydamir](https://x.com/heydamir)), CC BY 4.0
 - Icons: [Lucide](https://lucide.dev), ISC License
 - Type: [Geist](https://vercel.com/font) and Geist Mono, SIL Open Font License
+
+## Google Calendar
+
+Off by default. To turn it on:
+
+1. In the [Google Cloud console](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com),
+   pick the Firebase project and enable the **Google Calendar API**.
+2. Set `GOOGLE_CALENDAR = true` in `public/js/config.js` and deploy.
+3. Sign in and check that a calendar named after your team appears in Google Calendar.
+
+How it behaves:
+
+- A fresh sign-in asks Google for calendar access in the same window, then makes the calendar.
+  Someone who was already signed in gets a one-time prompt the next time they open Runway. There is
+  an on/off switch in Settings.
+- It goes one way. Runway is the source: entries it made are overwritten if you change them in
+  Google Calendar, and entries you add to that calendar yourself are left alone. Entries carry no
+  guests, so Google sends no invitations.
+- The permission asked for is `calendar.app.created`, the narrowest Google offers: Runway can only
+  see and change the calendar it made, not the person's other calendars.
+- There is no server. Each person's browser updates their own calendar while Runway is open. Google's
+  token lasts about an hour and is kept in memory only; when something has changed after that, the
+  next click in Runway opens a Google window that closes by itself.
+- Times use the time zone of the browser doing the sync (events in Runway have none).
+- Until the OAuth consent screen is verified by Google, people may see an "unverified app" notice
+  when they allow it. For a private team that is expected; publishing to strangers needs verification.
+
+The code is in `public/js/gcal.js`; the sign-in side is in `public/js/store.js`, and the
+Content-Security-Policy in `firebase.json` allows `https://www.googleapis.com/calendar/v3/`.
 
 ## License
 

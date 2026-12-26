@@ -5,6 +5,7 @@ import { db, useDb, myEmail, canManage, canManageMember, isManagerRole, roleLabe
 import { nav } from '../router.js';
 import { getThemePref, setThemePref } from '../theme.js';
 import { notifySupported, notifyPermission, notifyEnabled, setNotify } from '../notify.js';
+import { CALENDAR_NAME, calendarSyncSupported, calendarSyncOn, setCalendarSync } from '../gcal.js';
 import { Page, Button, IconButton, Avatar, Icon, Tabs, Kbd, Modal, Field, Select, openMenu, showOverlay, confirmDialog, toast } from '../ui.js';
 import { EMAILJS } from '../config.js';
 import { cx, isMac, isValidEmail, firstName, nameFromEmail, timeAgo, formatDate, toDateStr, copyText } from '../util.js';
@@ -315,6 +316,11 @@ const NOTIFY = [
   { id: 'off', label: 'Off' },
 ];
 
+const CALENDAR_SYNC = [
+  { id: 'on', label: 'On', icon: 'calendar' },
+  { id: 'off', label: 'Off' },
+];
+
 const THEMES = [
   { id: 'light', label: 'Light', icon: 'sun' },
   { id: 'dark', label: 'Dark', icon: 'moon' },
@@ -322,7 +328,7 @@ const THEMES = [
 ];
 
 export function SettingsPage() {
-  const { me, workspace, demo } = useDb('me', 'workspace');
+  const { me, workspace, demo } = useDb('me', 'workspace', 'userState');
   const [theme, setTheme] = useState(getThemePref);
   const [notify, setNotifyState] = useState(notifyEnabled);
   useEffect(() => {
@@ -338,6 +344,10 @@ export function SettingsPage() {
   const changeNotify = async (id) => {
     const on = await setNotify(id === 'on');
     if (id === 'on' && !on) toast(notifyPermission() === 'denied' ? 'Notifications are blocked for this site in the browser settings' : 'Notifications were not turned on');
+  };
+  const changeCalendarSync = async (id) => {
+    const on = await setCalendarSync(id === 'on');
+    if (id === 'on' && !on) toast('Google Calendar was not connected');
   };
   if (!me) return null;
   const save = (write, done) => (value) => write(value).then(() => toast(done), () => {});
@@ -369,6 +379,12 @@ export function SettingsPage() {
       html`<${Section} title="Notifications" text="Saved on this device">
         <${Tabs} tabs=${NOTIFY} value=${notify ? 'on' : 'off'} onChange=${changeNotify} class="settings-theme" />
         <p class="field-hint settings-hint">Desktop alerts for mentions, assignments and direct messages while Runway is open in a tab</p>
+      <//>`}
+
+      ${calendarSyncSupported() &&
+      html`<${Section} title="Google Calendar" text="Saved to your account">
+        <${Tabs} tabs=${CALENDAR_SYNC} value=${calendarSyncOn() ? 'on' : 'off'} onChange=${changeCalendarSync} class="settings-theme" />
+        <p class="field-hint settings-hint">Keeps a calendar called “${CALENDAR_NAME}” in your Google Calendar up to date with events and task due dates while Runway is open</p>
       <//>`}
 
       <${Section} title="Workspace" text="Shown next to Runway in the sidebar">

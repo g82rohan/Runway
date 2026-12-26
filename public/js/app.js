@@ -18,6 +18,7 @@ import {
 import { cx, isMac, matchScore, formatDate } from './util.js';
 import { ensureDemoData } from './demo.js';
 import { startNotifier } from './notify.js';
+import { startCalendarSync } from './gcal.js';
 import { useCall, startMeetings, peopleInCalls, roomById, tiles, speakerDevice, toggleMic, leaveRoom } from './call.js';
 
 import { openNewTask, openNewProject, openNewChannel, openEventEditor } from './actions.js';
@@ -632,6 +633,7 @@ function Shell() {
     if (d.status !== 'ready') return undefined;
     const stopNotifier = startNotifier();
     const stopMeetings = startMeetings();
+    const stopCalendarSync = startCalendarSync();
     const stopNotice = onNotice((text) => toast(text));
     const stopRepeat = onTaskRepeated(({ task, due }) => {
       // Undo reopens the task, which also takes the new occurrence back out.
@@ -642,6 +644,7 @@ function Shell() {
     return () => {
       stopNotifier();
       stopMeetings();
+      stopCalendarSync();
       stopRepeat();
       stopNotice();
     };

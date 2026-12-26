@@ -20,5 +20,11 @@ export const TURN_SERVERS = [];
 // The template receives: to_email, org, inviter_name, inviter_email, link, role.
 export const EMAILJS = { serviceId: '', templateId: '', publicKey: '' };
 
+// Google Calendar mirror: copies the calendar (events and task due dates) into a calendar in each
+// person's own Google Calendar, named after ORG_NAME and APP_NAME. Before turning it on, enable the
+// "Google Calendar API" for the Firebase project in the Google Cloud console (APIs and services),
+// or the first sync is refused. See "Google Calendar" in the README.
+export const GOOGLE_CALENDAR = false;
+
 export const APP_NAME = 'Runway';
 export const ORG_NAME = 'Your team'; // shown next to the app name and on the sign-in screen
